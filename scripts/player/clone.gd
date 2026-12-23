@@ -4,6 +4,7 @@ extends Node3D
 
 const B := preload("res://scripts/util/builder.gd")
 const Model := preload("res://scripts/player/character_model.gd")
+const Hero := preload("res://scripts/player/hero_model.gd")
 const Projectile := preload("res://scripts/combat/projectile.gd")
 
 var player: Node3D
@@ -16,7 +17,7 @@ var model: Node3D
 
 func _ready() -> void:
 	add_to_group("player_targets")
-	model = Model.new()
+	model = Hero.new() if Hero.available() else Model.new()
 	add_child(model)
 	model.set_form(true, true)
 	model.set_alpha(0.75)

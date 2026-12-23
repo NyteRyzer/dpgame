@@ -4,6 +4,8 @@ extends StaticBody3D
 
 const B := preload("res://scripts/util/builder.gd")
 const Humanoid := preload("res://scripts/util/humanoid.gd")
+const Actor := preload("res://scripts/util/actor.gd")
+const Wardrobe := preload("res://scripts/util/wardrobe.gd")
 
 var npc_id := "sam"
 var display_name := "Sam"
@@ -12,6 +14,7 @@ var height := 1.0
 var game: Node = null
 var interact_text := ""
 var parts: Dictionary
+var actor: Node3D
 var _t := 0.0
 var _marker: Label3D
 
@@ -28,8 +31,12 @@ func _ready() -> void:
 	cs.shape = cap
 	cs.position.y = 0.9 * height
 	add_child(cs)
-	parts = Humanoid.build(self, colors, height)
-	_decorate()
+	if Actor.available() and Wardrobe.CAST.has(npc_id):
+		actor = Wardrobe.cast_actor(self, npc_id)
+		height = Wardrobe.CAST[npc_id][5]
+	else:
+		parts = Humanoid.build(self, colors, height)
+		_decorate()
 	B.label(self, display_name, Vector3(0, 2.15 * height, 0), 44, Color(0.85, 1.0, 0.9), true, 0.01)
 	_marker = B.label(self, "!", Vector3(0, 2.55 * height, 0), 96, Color(1.0, 0.9, 0.2), true, 0.012)
 	_marker.visible = false
@@ -66,10 +73,16 @@ func interact(player: Node) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
-	Humanoid.animate(parts, _t * 2.0, 0.0, false)
-	if _marker and _marker.visible:
-		_marker.position.y = 2.55 * height + sin(_t * 3.0) * 0.1
+	var near := false
 	if game and game.player:
 		var to: Vector3 = game.player.global_position - global_position
-		if to.length() < 8.0:
+		near = to.length() < 8.0
+		if near:
 			rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.z), delta * 4.0)
+	if actor:
+		var idle := "Idle_FoldArms" if npc_id in ["lancer", "giw"] else "Idle"
+		actor.play("Idle_Talking" if near and game.input_blocked() else idle, 0.3)
+	else:
+		Humanoid.animate(parts, _t * 2.0, 0.0, false)
+	if _marker and _marker.visible:
+		_marker.position.y = 2.55 * height + sin(_t * 3.0) * 0.1

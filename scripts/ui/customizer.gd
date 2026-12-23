@@ -24,6 +24,7 @@ func _ready() -> void:
 	name_row.add_child(edit)
 	add_child(name_row)
 
+	_choices("body", "Body type", GameState.BODY_TYPES)
 	_swatches("suit", "Ghost suit", GameState.SUIT_COLORS)
 	_swatches("accent", "Accent color", GameState.ACCENT_COLORS)
 	_swatches("hair", "Hair color", GameState.HAIR_COLORS)

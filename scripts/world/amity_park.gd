@@ -8,6 +8,8 @@ const B := preload("res://scripts/util/builder.gd")
 const Pedestrian := preload("res://scripts/world/pedestrian.gd")
 const Car := preload("res://scripts/world/car.gd")
 const Interactable := preload("res://scripts/world/interactable.gd")
+const Props := preload("res://scripts/util/props.gd")
+const Pickup := preload("res://scripts/world/pickup.gd")
 
 const PITCH := 80.0
 const ROAD := 14.0
@@ -33,6 +35,7 @@ var school_spot := Vector3.ZERO
 var stage_spot := Vector3.ZERO
 var substation_spot := Vector3.ZERO
 var race_points: Array = []
+var health_spots: Array = []
 
 var _mat_concrete: Material
 var _mat_grass: Material
@@ -43,9 +46,9 @@ var _mat_line: Material
 func build(game_ref: Node) -> void:
 	game = game_ref
 	rng.seed = 20041
-	_mat_concrete = B.toon(Color(0.5, 0.5, 0.5))
-	_mat_grass = B.toon(Color(0.32, 0.55, 0.3))
-	_mat_road = B.toon(Color(0.17, 0.17, 0.19))
+	_mat_concrete = B.surface("concrete", Color(0.95, 0.95, 0.93), 0.25)
+	_mat_grass = B.surface("dirt", Color(0.42, 0.6, 0.3), 0.18, 1.0)
+	_mat_road = B.surface("asphalt", Color(0.75, 0.75, 0.75), 0.1, 0.85)
 	_mat_line = B.toon(Color(0.95, 0.8, 0.2), 0.2)
 	lamp_mat = B.glow_unique(Color(1.0, 0.9, 0.6), 0.2)
 	_ground()
@@ -66,6 +69,7 @@ func build(game_ref: Node) -> void:
 	_lamps()
 	_routes()
 	_race_course()
+	_street_props()
 
 
 # --- Helpers ---------------------------------------------------------------
@@ -184,9 +188,12 @@ func _ramp(bottom: Vector3, top: Vector3, width: float, layer := B.L_PHASE) -> v
 
 
 func _tree(pos: Vector3, s := 1.0) -> void:
-	B.cylinder(self, 0.3 * s, 3.0 * s, pos + Vector3(0, 1.5 * s, 0), B.toon(Color(0.4, 0.27, 0.15), 0.0, 0.03), B.L_WORLD, -1.0, 8)
-	B.cylinder(self, 2.2 * s, 4.5 * s, pos + Vector3(0, 4.8 * s, 0), B.toon(Color(0.18, 0.42 + rng.randf() * 0.12, 0.2), 0.0, 0.05), 0, 0.0, 10)
-	B.cylinder(self, 1.6 * s, 3.4 * s, pos + Vector3(0, 6.6 * s, 0), B.toon(Color(0.2, 0.48, 0.22), 0.0, 0.05), 0, 0.0, 10)
+	# Conifer: textured trunk and three tiers of needles in natural greens.
+	B.cylinder(self, 0.3 * s, 3.0 * s, pos + Vector3(0, 1.5 * s, 0), B.surface("dirt", Color(0.42, 0.3, 0.2), 0.5), B.L_WORLD, -1.0, 10)
+	var leaf := B.surface("dirt", Color(0.2, 0.33 + rng.randf() * 0.06, 0.17), 0.35, 1.0)
+	B.cylinder(self, 2.4 * s, 3.6 * s, pos + Vector3(0, 4.2 * s, 0), leaf, 0, 0.0, 14)
+	B.cylinder(self, 1.9 * s, 3.2 * s, pos + Vector3(0, 5.8 * s, 0), leaf, 0, 0.0, 14)
+	B.cylinder(self, 1.3 * s, 2.8 * s, pos + Vector3(0, 7.3 * s, 0), leaf, 0, 0.0, 14)
 
 
 func _interactable(pos: Vector3, size: Vector3, text: String, cb: Callable, mat: Material) -> Node3D:
@@ -212,7 +219,7 @@ func _ground() -> void:
 	var hz0 := FW.z - 8.0
 	var hz1 := FW.z + 8.0
 	var w := WORLD_HALF
-	var g := B.toon(Color(0.3, 0.5, 0.28))
+	var g := B.surface("dirt", Color(0.4, 0.56, 0.28), 0.12, 1.0)
 	_rbox(-w, hx0, -w, w, -2.0, 0.0, g)
 	_rbox(hx1, w, -w, w, -2.0, 0.0, g)
 	_rbox(hx0, hx1, -w, hz0, -2.0, 0.0, g)
@@ -221,7 +228,7 @@ func _ground() -> void:
 	for i in 28:
 		var a := i * TAU / 28.0
 		var r := WORLD_HALF + 60.0
-		var hill := B.sphere(self, rng.randf_range(90, 150), Vector3(cos(a) * r, -30, sin(a) * r), B.toon(Color(0.26, 0.42, 0.3)), 0, 12)
+		var hill := B.sphere(self, rng.randf_range(90, 150), Vector3(cos(a) * r, -30, sin(a) * r), B.surface("dirt", Color(0.3, 0.4, 0.26), 0.02, 1.0), 0, 24)
 		hill.scale.y = rng.randf_range(0.5, 0.9)
 
 
@@ -313,6 +320,9 @@ func _tower(pos: Vector3, w: float, d: float, h: float, color: Color) -> void:
 		B.sphere(self, 0.4, pos + Vector3(w * 0.3, roof_y + 12.2, d * 0.3), B.glow(Color(1, 0.2, 0.2), 3.0))
 	if h > 50.0 and rng.randf() < 0.5:
 		artifact_spots.append(pos + Vector3(0, roof_y + 0.2, 0) + Vector3(w * 0.3, 0, -d * 0.3))
+	# Rooftop air-conditioning units.
+	for k in rng.randi_range(0, 3):
+		Props.place(self, "Prop_ACUnit", pos + Vector3(rng.randf_range(-w, w) * 0.35, roof_y, rng.randf_range(-d, d) * 0.35), rng.randf() * TAU, 2.2, B.L_WORLD, 260.0)
 
 
 func _downtown_block(c: Vector3) -> void:
@@ -336,8 +346,34 @@ func _midrise_block(c: Vector3) -> void:
 	for off in offs:
 		if rng.randf() < 0.15:
 			continue
+		if rng.randf() < 0.65 and _kit_building(c + off, off):
+			continue
 		var h := 3.8 * rng.randi_range(2, 6)
 		_tower(c + off, rng.randf_range(20, 26), rng.randf_range(20, 26), h, palette[rng.randi() % 5])
+
+
+## A detailed building from the Downtown City MegaKit, facing the street.
+func _kit_building(pos: Vector3, off: Vector3) -> bool:
+	var choices := [["Building_Small_1", 1.6], ["Building_Medium_2_001", 1.4], ["Building_Large_2", 1.1]]
+	var pick: Array = choices[rng.randi() % choices.size()]
+	if not Props.available(pick[0]):
+		return false
+	var rot := 0.0
+	if absf(off.z) >= absf(off.x):
+		rot = 0.0 if off.z > 0.0 else PI
+	else:
+		rot = PI / 2.0 if off.x > 0.0 else -PI / 2.0
+	var b: AABB = Props.bounds(pick[0])
+	var s: float = pick[1]
+	var centre := Vector3(b.get_center().x, 0, b.get_center().z).rotated(Vector3.UP, rot) * s
+	Props.place(self, pick[0], pos - centre + Vector3(0, SLAB, 0), rot, s, B.L_WORLD, 520.0)
+	var size := b.size * s
+	if absf(sin(rot)) > 0.5:
+		size = Vector3(size.z, size.y, size.x)
+	_map(pos, size.x, size.z, Color(0.62, 0.45, 0.38))
+	if rng.randf() < 0.35:
+		health_spots.append(pos + Vector3(0, SLAB + b.size.y * s + 0.3, 0))
+	return true
 
 
 func _house(pos: Vector3, w: float, d: float) -> void:
@@ -347,7 +383,7 @@ func _house(pos: Vector3, w: float, d: float) -> void:
 	B.box(self, Vector3(w, h, d), pos + Vector3(0, SLAB + h * 0.5, 0), B.building_mat(col, true, Vector2(3.0, 3.2)))
 	var roof := PrismMesh.new()
 	roof.size = Vector3(w + 1.0, 3.0, d + 1.0)
-	var r := B.mesh_instance(self, roof, pos + Vector3(0, SLAB + h + 1.5, 0), B.toon(Color(0.5, 0.25, 0.2), 0.0, 0.05))
+	var r := B.mesh_instance(self, roof, pos + Vector3(0, SLAB + h + 1.5, 0), B.surface("metal", Color(0.55, 0.32, 0.27), 0.45, 0.85))
 	r.rotation.y = PI / 2 if rng.randf() < 0.5 else 0.0
 	B.box(self, Vector3(1.4, 2.4, 0.1), pos + Vector3(0, SLAB + 1.2, d * 0.5 + 0.05), B.toon(Color(0.4, 0.25, 0.15)), 0)
 	_map(pos, w, d, Color(0.6, 0.55, 0.5))
@@ -406,9 +442,24 @@ func _fenton_works() -> void:
 		lt.light_energy = 1.4
 		lt.position = Vector3(c.x - 5.0 + k * 6.0, lab_floor + 4.5, c.z)
 		add_child(lt)
-	# Lab equipment.
-	B.box(self, Vector3(4, 1.0, 1.4), Vector3(c.x - 2, lab_floor + 0.5, c.z + 5.5), metal)
-	B.box(self, Vector3(1.4, 1.0, 4), Vector3(c.x + 6.5, lab_floor + 0.5, c.z + 3), metal)
+	# Lab equipment (Sci-Fi Essentials Kit, with simple fallbacks).
+	if Props.available("Prop_Desk_L"):
+		Props.place(self, "Prop_Desk_L", Vector3(c.x - 2.5, lab_floor, c.z + 5.2), PI, 1.3)
+		Props.place(self, "Prop_Desk_Medium", Vector3(c.x + 6.2, lab_floor, c.z + 3.0), -PI / 2, 1.3)
+		Props.place(self, "Prop_Chair", Vector3(c.x - 2.0, lab_floor, c.z + 4.0), 0.3, 1.2, 0)
+		Props.place(self, "Prop_Mug", Vector3(c.x - 3.0, lab_floor + 1.22, c.z + 5.3), 0.0, 1.5, 0)
+		for k in 4:
+			Props.place(self, "Prop_Locker", Vector3(x0 + 4.5 + k * 1.3, lab_floor, z1 - 0.5), PI, 1.0)
+		Props.place(self, "Prop_Shelves_WideTall", Vector3(c.x - 4.5, lab_floor, z0 + 0.6), 0.0, 1.1)
+		Props.place(self, "Prop_Shelves_ThinTall", Vector3(c.x + 5.6, lab_floor, z0 + 0.6), 0.0, 1.1)
+		Props.place(self, "Prop_Crate", Vector3(x1 - 1.4, lab_floor, z1 - 1.6), 0.4, 0.9)
+		Props.place(self, "Prop_Crate_Large", Vector3(x1 - 1.6, lab_floor, z1 - 3.6), -0.2, 0.8)
+		Props.place(self, "Prop_Barrel1", Vector3(x0 + 4.0, lab_floor, z0 + 1.2), 0.0, 1.0)
+		Props.place(self, "Prop_Chest", Vector3(c.x + 4.5, lab_floor, z0 + 1.0), 0.0, 1.0)
+		health_spots.append(Vector3(c.x - 2.2, lab_floor + 1.25, c.z + 5.0))
+	else:
+		B.box(self, Vector3(4, 1.0, 1.4), Vector3(c.x - 2, lab_floor + 0.5, c.z + 5.5), metal)
+		B.box(self, Vector3(1.4, 1.0, 4), Vector3(c.x + 6.5, lab_floor + 0.5, c.z + 3), metal)
 	for k in 4:
 		B.box(self, Vector3(0.5, 0.4, 0.3), Vector3(c.x - 3.2 + k * 0.8, lab_floor + 1.2, c.z + 5.5), B.glow(Color(0.3, 1.0, 0.4).lerp(Color(0.3, 0.6, 1.0), k / 3.0), 2.0), 0)
 	var lab_sign := B.label(self, "FENTON LAB", Vector3(c.x, lab_floor + 4.8, z1 - 0.3), 72, Color(0.4, 1.0, 0.55), false, 0.02)
@@ -473,6 +524,7 @@ func _fenton_works() -> void:
 	dome.scale.y = 0.55
 	B.cylinder(self, 6.0, 0.4, ops + Vector3(0, 2.3, 0), B.toon(Color(0.5, 0.52, 0.55), 0.0, 0.04), 0)
 	B.cylinder(self, 0.15, 6.0, ops + Vector3(0, 6.0, 0), metal, 0)
+	Props.place(self, "Prop_SatelliteDish", ops + Vector3(-6.5, 0.0, 3.0), 2.4, 1.2)
 	B.sphere(self, 0.5, ops + Vector3(0, 9.0, 0), B.glow(Color(0.3, 1.0, 0.4), 3.0))
 	_interactable(ops + Vector3(0, 0.8, 5.0), Vector3(1.4, 1.2, 0.6), "Fenton Ops Computer: save your progress", func(_p): game.save_point(), B.glow(Color(0.3, 1.0, 0.5), 1.0))
 	spots["roof"] = Vector3(c.x - 4.0, roof + 0.5, c.z + 4.0)
@@ -610,6 +662,10 @@ func _axion_labs(c: Vector3) -> void:
 	for k in 5:
 		B.box(self, Vector3(1.2, 3.0, 1.2), c + Vector3(-22 + k * 3.0, gf + 1.5, 8), B.toon(Color(0.15, 0.17, 0.2), 0.0, 0.02))
 		B.box(self, Vector3(1.0, 0.15, 0.05), c + Vector3(-22 + k * 3.0, gf + 2.2, 7.38), B.glow(Color(0.3, 1.0, 0.4), 3.0), 0)
+	Props.place(self, "Prop_Desk_L", c + Vector3(-6, gf, 18), PI, 1.3)
+	Props.place(self, "Prop_Shelves_WideTall", c + Vector3(-2, gf, 4.5), 0.0, 1.2)
+	Props.place(self, "Prop_Locker", c + Vector3(1.5, gf, 4.5), 0.0, 1.1)
+	health_spots.append(c + Vector3(-6, gf + 1.25, 18.3))
 	B.box(self, Vector3(6, 1.1, 1.4), c + Vector3(-12, gf + 0.55, 20), B.toon(Color(0.8, 0.82, 0.85), 0.0, 0.03))
 	var dome := B.sphere(self, 9.0, c + Vector3(-14, SLAB, -14), B.toon(Color(0.7, 0.75, 0.8), 0.2, 0.05), B.L_WORLD, 20)
 	dome.scale.y = 0.7
@@ -695,6 +751,8 @@ func _giw_hq(c: Vector3) -> void:
 	B.box(self, Vector3(0.5, 7, 28), c + Vector3(45, 3.5, 21), shield, B.L_WORLD)
 	_sign("GUYS IN WHITE - RESTRICTED", Vector3(c.x + 30.4, 14, c.z), 110, Color(0.3, 0.35, 0.45), PI / 2)
 	spots["giw_yard"] = c + Vector3(38, 0, 0)
+	for k in 6:
+		Props.place(self, ["Prop_Crate", "Prop_Crate_Large", "Prop_Barrel1"][k % 3], c + Vector3(34 + (k % 2) * 3.0, 0, -18 + k * 6.0), rng.randf() * TAU, 1.0)
 	_map(c, 60, 40, Color(0.9, 0.9, 0.95))
 	artifact_spots.append(c + Vector3(0, 24.2, 0))
 	_landmark("Guys in White HQ", c, 55.0)
@@ -715,6 +773,49 @@ func _vlad_mansion(c: Vector3) -> void:
 	B.label(self, "Ghost shield active - Chapter 4: The Plasmius Conspiracy (coming soon)", c + Vector3(0, 11, 22.6), 40, Color(1, 0.7, 0.8), false, 0.015)
 	_map(c, 50, 30, Color(0.55, 0.45, 0.65))
 	_landmark("Vlad's Mansion", c, 50.0)
+
+
+## Street furniture: crosswalks, bollards, planters and manholes.
+func _street_props() -> void:
+	if not Props.available("Decal_Crosswalk"):
+		return
+	for i in range(-4, 5):
+		for j in range(-4, 5):
+			var c := Vector3(i * PITCH, 0, j * PITCH)
+			var downtown := absi(i) <= 2 and j >= -4 and j <= 0
+			for dir in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]:
+				var across := Vector3(dir.z, 0, dir.x)
+				for k in [-1, 0, 1]:
+					Props.place(self, "Decal_Crosswalk", c + dir * 9.5 + across * (k * 4.5) + Vector3(0, 0.075, 0), atan2(dir.x, dir.z), 1.0, 0, 220.0)
+			if downtown:
+				for corner in [Vector3(1, 0, 1), Vector3(-1, 0, 1), Vector3(1, 0, -1), Vector3(-1, 0, -1)]:
+					for b in 3:
+						var bp: Vector3 = c + corner * (ROAD * 0.5 + 1.2) + Vector3(corner.x * b * 1.6, 0, 0)
+						Props.place(self, "Prop_Bollard", bp + Vector3(0, SLAB, 0), 0.0, 1.3, 0, 160.0)
+			if rng.randf() < 0.5:
+				Props.place(self, "Prop_ManholeCover", c + Vector3(rng.randf_range(-20, 20), 0.06, 3.5), 0.0, 1.4, 0, 160.0)
+	# Planters lining the downtown and midtown sidewalks.
+	for i in range(-GRID, GRID):
+		for j in range(-GRID, GRID):
+			if not _block_kind(i, j) in ["downtown", "midrise"]:
+				continue
+			var bc := block_center(i, j)
+			var r := (PITCH - ROAD) * 0.5 - 1.2
+			for k in 4:
+				var t := rng.randf_range(-r + 6.0, r - 6.0)
+				var side := rng.randi() % 4
+				var pp: Vector3 = bc + [Vector3(t, 0, r), Vector3(t, 0, -r), Vector3(r, 0, t), Vector3(-r, 0, t)][side]
+				Props.place(self, "Sidewalk_Planter", pp + Vector3(0, SLAB, 0), 0.0 if side < 2 else PI / 2, 1.5, B.L_WORLD, 200.0)
+				if rng.randf() < 0.6:
+					_tree(pp + Vector3(0, SLAB + 0.5, 0), 0.55)
+
+
+## Health packs from the Sci-Fi kit that restore health.
+func spawn_pickups(parent: Node) -> void:
+	for p in health_spots:
+		var h: Area3D = Pickup.new()
+		h.position = p
+		parent.add_child(h)
 
 
 # --- Traffic, people and the race ------------------------------------------

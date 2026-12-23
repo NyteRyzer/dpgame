@@ -143,21 +143,43 @@ func _setup_environment() -> void:
 	env.sky = day_sky_res
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 0.8
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	# Realistic image: ACES tone mapping, soft bloom, ambient occlusion,
+	# screen-space reflections and light volumetric haze (Forward+).
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.35
+	env.tonemap_white = 6.0
 	env.glow_enabled = true
-	env.glow_intensity = 0.5
-	env.glow_bloom = 0.0
-	env.glow_hdr_threshold = 1.0
-	env.tonemap_white = 1.4
+	env.glow_intensity = 0.35
+	env.glow_bloom = 0.02
+	env.glow_hdr_threshold = 1.2
+	env.ssao_enabled = true
+	env.ssao_radius = 1.6
+	env.ssao_intensity = 1.6
+	env.ssil_enabled = true
+	env.ssil_intensity = 0.6
+	env.ssr_enabled = true
+	env.ssr_max_steps = 48
 	env.fog_enabled = true
-	env.fog_density = 0.0009
-	env.fog_sky_affect = 0.3
+	env.fog_density = 0.0007
+	env.fog_aerial_perspective = 0.5
+	env.fog_sky_affect = 0.25
+	env.volumetric_fog_enabled = true
+	env.volumetric_fog_density = 0.004
+	env.volumetric_fog_length = 120.0
+	env.volumetric_fog_anisotropy = 0.5
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.05
+	env.adjustment_contrast = 1.05
 	we.environment = env
 	add_child(we)
 	sun = DirectionalLight3D.new()
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 160.0
-	sun.light_energy = 1.2
+	sun.shadow_blur = 1.2
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_max_distance = 260.0
+	sun.light_angular_distance = 0.8
+	sun.light_energy = 1.6
 	add_child(sun)
 
 
@@ -204,7 +226,8 @@ func _populate_amity() -> void:
 	_make_npc("lancer", "Mr. Lancer", {"skin": Color(0.93, 0.78, 0.65), "shirt": Color(0.95, 0.95, 0.95), "pants": Color(0.3, 0.3, 0.35), "hair": Color(0.93, 0.78, 0.65), "long_sleeves": true}, amity.school_spot + Vector3(6, 0, -4), amity, 1.05)
 	for i in amity.artifact_spots.size():
 		_artifact("amity_%d" % i, amity.artifact_spots[i], amity)
-	amity.spawn_life(amity, 46, 18)
+	amity.spawn_life(amity, 40, 18)
+	amity.spawn_pickups(amity)
 	race = Race.new()
 	race.game = self
 	race.points = amity.race_points
@@ -486,7 +509,7 @@ func _do_travel(target: String, spot: String) -> void:
 func _apply_realm_environment() -> void:
 	if realm == "amity":
 		env.sky = day_sky_res
-		env.fog_density = 0.0009
+		env.fog_density = 0.0007
 		sun.shadow_enabled = true
 		_update_day(0.0)
 	else:
@@ -514,19 +537,19 @@ func _update_day(delta: float) -> void:
 	var dusk := clampf(1.0 - absf(day - 0.35) * 3.0, 0.0, 1.0)
 	if t < 5.0 or t > 19.0:
 		dusk = 0.0
-	var top := Color(0.02, 0.03, 0.09).lerp(Color(0.22, 0.45, 0.88), day)
-	var horizon := Color(0.07, 0.09, 0.18).lerp(Color(0.68, 0.8, 0.95), day).lerp(Color(0.98, 0.55, 0.35), dusk * 0.7)
+	var top := Color(0.02, 0.03, 0.09).lerp(Color(0.2, 0.38, 0.72), day)
+	var horizon := Color(0.07, 0.09, 0.18).lerp(Color(0.66, 0.74, 0.84), day).lerp(Color(0.98, 0.55, 0.35), dusk * 0.7)
 	day_sky.sky_top_color = top
 	day_sky.sky_horizon_color = horizon
 	day_sky.ground_horizon_color = horizon.darkened(0.2)
 	env.fog_light_color = horizon.darkened(0.1)
-	env.ambient_light_energy = lerpf(0.3, 0.55, day)
+	env.ambient_light_energy = lerpf(0.35, 1.0, day)
 	# Sun by day, moon by night.
 	var sun_angle := (t - 6.0) / 12.0 * 180.0
 	if day <= 0.0:
 		sun_angle = fmod(t + 6.0, 24.0) / 12.0 * 180.0
 	sun.rotation_degrees = Vector3(-clampf(sun_angle, 8.0, 172.0), 35.0, 0.0)
-	sun.light_energy = lerpf(0.22, 0.95, day)
+	sun.light_energy = lerpf(0.12, 1.9, day)
 	sun.light_color = Color(0.55, 0.65, 1.0).lerp(Color(1.0, 0.96, 0.9), day).lerp(Color(1.0, 0.7, 0.45), dusk * 0.6)
 	var power := 0.0 if director and director.power_out else 1.0
 	RenderingServer.global_shader_parameter_set("night_factor", night * power)
@@ -644,7 +667,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not pause_menu.visible:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if event.is_action_pressed("pause"):
-		if not _dialog.is_empty():
+		if not _dialog.is_empty() or player.cutscene:
 			return
 		hud.wheel.close(false)
 		pause_menu.open("story")

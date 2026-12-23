@@ -36,9 +36,37 @@ New releases are built automatically by `.github/workflows/release.yml` when a `
 
 You can also run it from the command line with `godot --path .`.
 
-The project uses the **Compatibility (OpenGL 3)** renderer, so it runs on modest
-PCs, laptops and integrated GPUs. Every model, building and effect is generated
-in code from primitives, so there are no asset files to import.
+The project uses Godot's **Forward+** renderer (Vulkan; Metal on Mac) for a
+realistic look: physically based materials, ambient occlusion, screen-space
+reflections, volumetric haze and soft shadows. On a PC without Vulkan, start it
+with `--rendering-driver opengl3`. The Linux download includes
+`ASoCalledPhantom-OpenGL.sh` for that.
+
+## Characters, animation and art
+
+- **Characters** come from Quaternius' *Universal Base Characters* and are animated with 40 clips from the *Universal Animation Library 1 & 2* (walk, sprint, jump, roll, superhero dive, hover, spellcasting, hit reactions, talking, zombie-walk and more).
+- **The clothing is real 3D clothing.** It was generated from the body meshes by `tools/asset_pipeline/garments.py`: shells offset from the body, with thickness at every hem and cuff, skinned to the same skeleton. Each fabric has its own shader:
+  - cotton knit with a printed logo
+  - denim twill with orange top-stitching
+  - sneakers with rubber soles and laces
+  - a satin ghost jumpsuit
+  - glossy gloves and boots
+- **Danny's human outfit** is his white tee with the red collar and oval, blue jeans and red sneakers.
+- **Danny's ghost form** is the black jumpsuit with white gloves, boots, belt and collar, and white hair. Ghost Form Studio colours apply to it.
+- **The cast** wear show-accurate outfits:
+  - Jack: orange jumpsuit and goggles.
+  - Maddie: blue jumpsuit and goggles.
+  - Jazz: black top, teal pants and a headband.
+  - Sam: black top, purple leggings, combat boots and choker.
+  - Tucker: yellow shirt, green pants, red beret and glasses.
+  - Mr. Lancer: shirt and tie.
+  - Frostbite: horns.
+  - The Guys in White: white suits, shades and rifles.
+- **Pedestrians** are dressed at random.
+- **The city** uses buildings and street furniture from the *Downtown City MegaKit*. Roads, sidewalks and facades are textured with it, and windows show interior rooms that light up at night.
+- **The Fenton lab, Axion Labs and the Guys in White yard** are furnished from the *Sci-Fi Essentials Kit*. Health packs and the Technus eye-drones come from it too.
+
+All four packs are CC0 (public domain); their licences are in `assets/*/LICENSE.txt`. `tools/asset_pipeline/README.md` explains how `assets/` is rebuilt from the original downloads.
 
 ## Controls
 
@@ -118,7 +146,13 @@ Gamepads work too: Y transforms, A flies, X interacts, the triggers fire and aim
 
 ### The transformation and the full power set
 - Human mode lets you run, jump and talk to people without drawing attention. You can also use the Fenton wrist ray and the Fenton Thermos.
-- The signature transformation: two glowing rings split from the waist and sweep to the head and feet. Each body part changes as a ring passes it, and the change ends in an ectoplasm burst.
+- **The signature transformation:**
+  - Two blazing rings burst from the waist with a flash and an expanding energy ring, then sweep to the head and feet trailing sparks.
+  - A glowing seam ripples across the body and clothes as each part changes form.
+  - It ends in an energy burst and a flare of the eyes.
+- **The transformation cutscene:** roughly every third time you go ghost (randomly 2–4 transformations apart, and always the first time), a show-style cutscene plays.
+  - The screen goes letterboxed, the camera orbits Danny, "I'M GOING GHOST!" appears, the rings sweep in slow motion, and it finishes on a hero pose.
+  - Press Space, E, G or fire to skip it, or turn cutscenes off in Settings.
 - All 12 powers:
   - Flight, with momentum, boost, dodge, speed lines and a dynamic field of view. It never costs energy.
   - Ecto Blasts.
@@ -137,7 +171,8 @@ Gamepads work too: Y transforms, A flies, X interacts, the triggers fire and aim
 You can personalise your phantom from the title screen or the in-game menu:
 - Ghost name, which civilians shout and which appears as the chest-emblem initials.
 - Suit colour (5) and accent colour (6).
-- Hair colour (5) and hairstyle: Spiky, Swept, Mohawk, or Long (unlocked by reputation).
+- Body type (male or female).
+- Hair colour (5) and hairstyle: Spiky, Swept, Mohawk, Buns, or Long (Long is unlocked by reputation).
 - Eye glow (5).
 - Aura (6, including Prismatic, unlocked by reputation).
 - Chest emblem.
@@ -206,12 +241,15 @@ NPC dialogue changes with your story progress and your stats.
 ## Project layout
 
 ```
-project.godot            Engine config (Compatibility renderer, GameState autoload)
-scenes/                  title.tscn, game.tscn (thin; everything is built in code)
-shaders/                 outline (cartoon ink), building windows, Ghost Zone sky, portal swirl
+project.godot            Engine config (Forward+ renderer, GameState autoload)
+assets/                  CC0 models, textures, generated clothing and the animation library
+scenes/                  title.tscn, game.tscn (thin; the world is assembled in code)
+shaders/                 actor (skin/regions), garment (fabrics), building facades, Ghost Zone sky, portal swirl
 scripts/autoload/        game_state.gd: customisation, progression, input map, save/load
-scripts/util/            builder.gd (geometry/material helpers), humanoid.gd
-scripts/player/          player.gd (movement, flight, powers, thermos, camera), character_model.gd, clone.gd
+scripts/util/            builder.gd (geometry/materials), actor.gd (animated characters), wardrobe.gd (outfits),
+                         props.gd (asset placement), humanoid.gd (fallback figures)
+scripts/player/          player.gd (movement, flight, powers, thermos, camera, cutscene), hero_model.gd,
+                         aim_modifier.gd, character_model.gd (fallback), clone.gd
 scripts/combat/          projectile.gd
 scripts/enemies/         ghost_enemy.gd, boss.gd
 scripts/world/           amity_park.gd, ghost_zone.gd, pedestrian.gd, car.gd, npc.gd, portal.gd,
@@ -219,6 +257,8 @@ scripts/world/           amity_park.gd, ghost_zone.gd, pedestrian.gd, car.gd, np
 scripts/game/            game.gd (realms, day/night, travel, dialogue), mission_manager.gd, event_director.gd
 scripts/ui/              hud.gd, minimap.gd, pause_menu.gd, customizer.gd, title.gd, ui_theme.gd
 scripts/dev/             autotest.gd, autoshot.gd (developer tools)
+tools/                   asset_pipeline/ (packaging, region baking, clothing generation), extract_anims.gd,
+                         character_sheet.gd
 ```
 
 ## Developer tools

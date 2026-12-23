@@ -4,6 +4,7 @@ extends CharacterBody3D
 
 const B := preload("res://scripts/util/builder.gd")
 const Model := preload("res://scripts/player/character_model.gd")
+const Hero := preload("res://scripts/player/hero_model.gd")
 const Projectile := preload("res://scripts/combat/projectile.gd")
 const Clone := preload("res://scripts/player/clone.gd")
 
@@ -58,6 +59,11 @@ var aiming := false
 var thermos_target: Node3D = null
 var thermos_progress := 0.0
 var cinematic := false
+var cutscene := false
+var _cutscene_t := 0.0
+var _cutscene_skip := false
+var _cut_cam: Camera3D
+var _until_cutscene := 1
 var weapon := "blast"
 var charge := 0.0
 var boosting := false
@@ -96,7 +102,7 @@ func _ready() -> void:
 	collision.position.y = 0.9
 	add_child(collision)
 
-	model = Model.new()
+	model = Hero.new() if Hero.available() else Model.new()
 	add_child(model)
 	GameState.customization_changed.connect(func() -> void: model.apply_look(GameState.look))
 
@@ -236,6 +242,10 @@ func _physics_process(delta: float) -> void:
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	if lock_time > 0.0 or (game and game.input_blocked()):
 		input = Vector2.ZERO
+	if cutscene:
+		for a in ["jump", "interact", "transform", "fire", "pause"]:
+			if Input.is_action_just_pressed(a):
+				_cutscene_skip = true
 	if lock_time > 0.0:
 		velocity = velocity.lerp(Vector3.ZERO, clampf(delta * 8.0, 0.0, 1.0))
 		move_and_slide()
@@ -488,9 +498,12 @@ func _handle_fire(delta: float) -> void:
 
 
 func toggle_ghost() -> void:
-	if model.transforming or overshadowing:
+	if model.transforming or overshadowing or cutscene:
 		return
 	var to_ghost := not ghost
+	if to_ghost and _cutscene_due():
+		await _transform_cutscene()
+		return
 	if not to_ghost:
 		set_shield(false)
 		set_phase(false, true)
@@ -508,6 +521,77 @@ func toggle_ghost() -> void:
 		_land()
 	await model.play_transform(to_ghost, duration)
 	cinematic = false
+
+
+## Roughly every third time (randomly 2-4 apart, and always the first time)
+## going ghost plays the full show-style transformation sequence.
+func _cutscene_due() -> bool:
+	if not GameState.settings.get("transform_cutscenes", true) or not model.has_method("skip_transform"):
+		return false
+	_until_cutscene -= 1
+	if _until_cutscene > 0:
+		return false
+	_until_cutscene = randi_range(2, 4)
+	return true
+
+
+func _transform_cutscene() -> void:
+	cutscene = true
+	_cutscene_skip = false
+	_cutscene_t = 0.0
+	lock_time = 99.0
+	invuln = 99.0
+	velocity = Vector3.ZERO
+	set_shield(false)
+	ghost = true
+	if game:
+		game.on_player_transform(true)
+		game.hud.set_cutscene(true, "I'M GOING GHOST!", GameState.look.get("name", "Danny Phantom"))
+	model.rotation.y = _yaw
+	_cut_cam = Camera3D.new()
+	_cut_cam.top_level = true
+	_cut_cam.fov = 50.0
+	add_child(_cut_cam)
+	_cut_cam.current = true
+	_update_cut_cam(0.0)
+	await _cine_wait(0.7)
+	if not _cutscene_skip:
+		model.play_transform(true, 2.6, true)
+		while model.transforming:
+			if _cutscene_skip:
+				model.skip_transform()
+			await get_tree().process_frame
+	else:
+		model.set_form(true, true)
+	await _cine_wait(1.1)
+	_cut_cam.queue_free()
+	_cut_cam = null
+	camera.current = true
+	if game:
+		game.hud.set_cutscene(false)
+	lock_time = 0.0
+	invuln = 0.6
+	cutscene = false
+
+
+func _cine_wait(t: float) -> void:
+	var end := _cutscene_t + t
+	while _cutscene_t < end and not _cutscene_skip:
+		await get_tree().process_frame
+
+
+## Orbits the cutscene camera around the hero, low and close.
+func _update_cut_cam(delta: float) -> void:
+	_cutscene_t += delta
+	if _cut_cam == null:
+		return
+	var k := clampf(_cutscene_t / 4.4, 0.0, 1.0)
+	var e := k * k * (3.0 - 2.0 * k)
+	var centre: Vector3 = model.rig.global_position + Vector3(0, 0.35, 0)
+	var fwd: Vector3 = -model.global_basis.z
+	var dir := fwd.rotated(Vector3.UP, lerpf(-1.25, 0.9, e))
+	_cut_cam.global_position = centre + dir * lerpf(2.3, 3.4, e) + Vector3(0, lerpf(-0.35, 0.45, e), 0)
+	_cut_cam.look_at(centre + Vector3(0, lerpf(0.15, 0.0, e), 0), Vector3.UP)
 
 
 func _aim_point() -> Vector3:
@@ -578,6 +662,8 @@ func _fire(w: String) -> void:
 	if overshadowing:
 		return
 	_face_camera()
+	if model.has_method("fire_pose"):
+		model.fire_pose()
 	var hand: Vector3 = model.hand_position()
 	var dir := (_aim_point() - hand).normalized()
 	match w:
@@ -905,6 +991,8 @@ func take_damage(amount: float, from := Vector3.ZERO, effect := "") -> void:
 		amount *= 0.75
 	health -= amount
 	since_damage = 0.0
+	if model.has_method("hit_react"):
+		model.hit_react()
 	shake = maxf(shake, 0.25 + amount * 0.01)
 	if invisible:
 		set_invisible(false)
@@ -982,6 +1070,8 @@ func _update_resources(delta: float) -> void:
 func _process(delta: float) -> void:
 	if cam_pivot == null:
 		return
+	if cutscene:
+		_update_cut_cam(delta)
 	# Camera follow: tight on the ground, slightly lagging in fast flight so
 	# speed reads on screen; over-the-shoulder zoom while aiming.
 	var target := global_position + Vector3(0, 1.6, 0)

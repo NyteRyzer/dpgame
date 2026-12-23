@@ -5,6 +5,10 @@ extends CharacterBody3D
 
 const B := preload("res://scripts/util/builder.gd")
 const Projectile := preload("res://scripts/combat/projectile.gd")
+const Actor := preload("res://scripts/util/actor.gd")
+const Wardrobe := preload("res://scripts/util/wardrobe.gd")
+const RIFLE := "res://assets/scifi/Gun_Rifle.gltf"
+const DRONE := "res://assets/scifi/Enemy_EyeDrone.gltf"
 
 signal died(enemy: Node, captured: bool)
 
@@ -39,6 +43,7 @@ var _t := 0.0
 var _hit_flash := 0.0
 var _body_mats: Array[StandardMaterial3D] = []
 var _scale_base := 1.0
+var _actor: Node3D = null
 
 
 func _ready() -> void:
@@ -116,6 +121,32 @@ func _body_mat(c: Color, emission := 0.3) -> StandardMaterial3D:
 
 
 func _build_visual() -> void:
+	if kind == "giw" and Actor.available():
+		_actor = Wardrobe.cast_actor(visual, "giw")
+		if ResourceLoader.exists(RIFLE):
+			var gun: Node3D = load(RIFLE).instantiate()
+			var hold := Wardrobe.BoneFollower.new()
+			hold.actor = _actor
+			hold.bone = "hand_r"
+			hold.add_child(gun)
+			gun.rotation = Vector3(0, PI, 0)
+			gun.position = Vector3(-0.25, 0.02, 0.04)
+			_actor.add_child(hold)
+		_actor.play("Pistol_Idle")
+		return
+	if kind == "hacked" and ResourceLoader.exists(DRONE):
+		var d: Node3D = load(DRONE).instantiate()
+		d.scale = Vector3.ONE * 1.4
+		d.position.y = 1.0
+		d.rotation.y = PI
+		visual.add_child(d)
+		var ap: AnimationPlayer = d.find_child("AnimationPlayer", true, false)
+		if ap and ap.get_animation_list().size() > 0:
+			var first: String = ap.get_animation_list()[0]
+			ap.get_animation(first).loop_mode = Animation.LOOP_LINEAR
+			ap.play(first)
+		_eyes(Vector3(0, 1.0, -0.75), Color(0.3, 1.0, 0.4), 0.1)
+		return
 	match kind:
 		"giw":
 			var suit := _body_mat(Color(0.95, 0.95, 0.97), 0.0)
@@ -309,6 +340,10 @@ func _physics_process(delta: float) -> void:
 		velocity.z = lerpf(velocity.z, hv.z, clampf(delta * 8.0, 0.0, 1.0))
 		velocity.y = 0.0 if is_on_floor() else velocity.y - 22.0 * delta
 	move_and_slide()
+	if _actor:
+		var hs := Vector2(velocity.x, velocity.z).length()
+		if _actor.current != "Pistol_Shoot" or not _actor.anim.is_playing():
+			_actor.play("Walk" if hs > 0.8 else "Pistol_Idle", 0.25)
 	if flies:
 		visual.position.y = sin(_t * 2.5) * 0.15
 	if target and state != "weakened":
@@ -365,6 +400,9 @@ func _attack(t: Node3D, dist: float) -> void:
 				t.take_damage(damage, global_position, "")
 				B.burst(get_parent(), t.global_position + Vector3(0, 1, 0), Color(0.6, 0.3, 0.2), 12, 4.0, 0.2)
 		"giw":
+			if _actor:
+				_actor.play_once("Pistol_Shoot", "Pistol_Idle", 0.05)
+				from = _actor.bone_position("hand_r") - global_basis.z * 0.6
 			Projectile.spawn(get_parent(), from, aim - from, {"speed": 50.0, "damage": damage, "team": "enemy", "color": Color(0.5, 0.85, 1.0), "radius": 0.18, "shooter": self})
 		"guard":
 			Projectile.spawn(get_parent(), from, aim - from, {"speed": 38.0, "damage": damage, "team": "enemy", "effect": "goo", "color": Color(0.5, 1.0, 0.5), "radius": 0.3, "shooter": self})

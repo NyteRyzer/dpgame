@@ -28,18 +28,63 @@ static func toon(color: Color, emission := 0.0, outline := 0.0) -> StandardMater
 
 
 ## A material instance that can be safely modified (alpha, colors) at runtime.
-static func toon_unique(color: Color, emission := 0.0, outline := 0.0) -> StandardMaterial3D:
+## A physically based surface (the name is historical: the game used to be
+## toon-shaded). `outline` is ignored now that the look is realistic.
+static func toon_unique(color: Color, emission := 0.0, _outline := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
-	m.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
-	m.specular_mode = BaseMaterial3D.SPECULAR_TOON
-	m.roughness = 0.85
+	m.roughness = 0.72
+	m.metallic_specular = 0.45
 	if emission > 0.0:
 		m.emission_enabled = true
 		m.emission = color
 		m.emission_energy_multiplier = emission
-	if outline > 0.0:
-		m.next_pass = outline_mat(outline, false)
+	return m
+
+
+const TEX := {
+	"asphalt": "res://assets/city/T_Concrete_Asphalt_BaseColor.png",
+	"concrete": "res://assets/city/T_Concrete_BaseColor.png",
+	"concrete_n": "res://assets/city/T_Concrete_Normal.png",
+	"brick": "res://assets/city/T_RedBrick_BaseColor.png",
+	"brick_n": "res://assets/city/T_RedBrick_Normal.png",
+	"metal": "res://assets/city/T_MetalConcrete_BaseColor.png",
+	"metal_n": "res://assets/city/T_MetalConcrete_Normal.png",
+	"dirt": "res://assets/city/T_Dirt_BaseColor.png",
+	"dirt_n": "res://assets/city/T_Dirt_Normal.png",
+	"lit": "res://assets/city/T_lit_interior_1.png",
+	"lit2": "res://assets/city/T_lit_interior_2.png",
+	"dark": "res://assets/city/T_dark_interior.png",
+}
+
+
+static func tex(id: String) -> Texture2D:
+	var p: String = TEX.get(id, "")
+	if p == "" or not ResourceLoader.exists(p):
+		return null
+	return load(p)
+
+
+## A world-space textured ground/wall surface (roads, sidewalks, grass).
+static func surface(kind: String, tint := Color.WHITE, scale := 0.12, rough := 0.9) -> StandardMaterial3D:
+	var key := "surf_%s_%s_%s" % [kind, tint.to_html(), scale]
+	if _cache.has(key):
+		return _cache[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = tint
+	m.roughness = rough
+	var t := tex(kind)
+	if t:
+		m.albedo_texture = t
+		m.uv1_triplanar = true
+		m.uv1_world_triplanar = true
+		m.uv1_scale = Vector3.ONE * scale
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		var n := tex(kind + "_n") if kind != "asphalt" else tex("concrete_n")
+		if n:
+			m.normal_enabled = true
+			m.normal_texture = n
+	_cache[key] = m
 	return m
 
 
@@ -77,8 +122,8 @@ static func glow_unique(color: Color, energy := 2.0, alpha := 1.0) -> StandardMa
 	return m
 
 
-static func building_mat(color: Color, windows := true, spacing := Vector2(3.0, 3.6), outline := 0.06) -> ShaderMaterial:
-	var key := "bld_%s_%s_%s_%s" % [color.to_html(), windows, spacing, outline]
+static func building_mat(color: Color, windows := true, spacing := Vector2(3.0, 3.6), _outline := 0.0) -> ShaderMaterial:
+	var key := "bld_%s_%s_%s" % [color.to_html(), windows, spacing]
 	if _cache.has(key):
 		return _cache[key]
 	var m := ShaderMaterial.new()
@@ -87,8 +132,23 @@ static func building_mat(color: Color, windows := true, spacing := Vector2(3.0, 
 	m.set_shader_parameter("trim_color", color.darkened(0.35))
 	m.set_shader_parameter("windows", windows)
 	m.set_shader_parameter("window_spacing", spacing)
-	if outline > 0.0:
-		m.next_pass = outline_mat(outline, true)
+	# Pick a facade texture: brick for warm colours, panels for tall glassy
+	# towers, concrete otherwise.
+	var kind := "concrete"
+	if color.r > color.b + 0.08 and color.r > 0.45:
+		kind = "brick"
+	elif spacing.x > 3.1:
+		kind = "metal"
+	var t := tex(kind)
+	if t:
+		m.set_shader_parameter("wall_tex", t)
+		m.set_shader_parameter("wall_normal", tex(kind + "_n"))
+		m.set_shader_parameter("use_tex", true)
+		m.set_shader_parameter("tex_scale", 0.33 if kind == "brick" else 0.2)
+	for k in ["lit", "lit2", "dark"]:
+		var it := tex(k)
+		if it:
+			m.set_shader_parameter("interior_" + k, it)
 	_cache[key] = m
 	return m
 

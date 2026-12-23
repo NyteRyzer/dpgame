@@ -171,6 +171,7 @@ func _settings() -> void:
 	_check("Invert camera Y", "invert_y")
 	_check("Cinematic transformation when standing still", "cinematic_transform")
 	_check("Aim assist (bullet magnetism near the crosshair)", "aim_assist")
+	_check("Transformation cutscenes (about every third time you go ghost)", "transform_cutscenes")
 
 
 func _slider(text: String, key: String, lo: float, hi: float, step: float) -> void:

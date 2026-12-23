@@ -4,6 +4,8 @@ extends CharacterBody3D
 
 const B := preload("res://scripts/util/builder.gd")
 const Humanoid := preload("res://scripts/util/humanoid.gd")
+const Actor := preload("res://scripts/util/actor.gd")
+const Wardrobe := preload("res://scripts/util/wardrobe.gd")
 
 var route: Array = []   # sidewalk loop (Vector3 points)
 var rng := RandomNumberGenerator.new()
@@ -12,6 +14,7 @@ var speed := 1.8
 var game: Node = null
 var hypno_target := Vector3.ZERO
 var parts: Dictionary
+var actor: Node3D
 var bubble: Label3D
 var _idx := 0
 var _t := 0.0
@@ -35,7 +38,11 @@ func _ready() -> void:
 	cs.shape = cap
 	cs.position.y = 0.85
 	add_child(cs)
-	parts = Humanoid.build(self, Humanoid.random_colors(rng), rng.randf_range(0.9, 1.08))
+	if Actor.available():
+		actor = Wardrobe.civilian(self, rng)
+		actor.set_visibility_range(150.0)
+	else:
+		parts = Humanoid.build(self, Humanoid.random_colors(rng), rng.randf_range(0.9, 1.08))
 	bubble = B.label(self, "", Vector3(0, 2.25, 0), 40, Color.WHITE, true, 0.01)
 	speed = rng.randf_range(1.5, 2.3)
 	_idx = rng.randi() % maxi(route.size(), 1)
@@ -52,8 +59,7 @@ func possess(by: Node3D) -> void:
 	state = "possessed"
 	_possessor = by
 	collision_layer = 0
-	for e in parts["eyes"]:
-		e.material_override = _eye_glow
+	_eyes(Color(0.3, 1.0, 0.4))
 	_say("...", 1.0)
 
 
@@ -62,8 +68,7 @@ func release() -> void:
 	_daze = 3.0
 	_possessor = null
 	collision_layer = B.L_NPC
-	for e in parts["eyes"]:
-		e.material_override = B.toon(Color(0.05, 0.05, 0.08))
+	_eyes(null)
 	_say("Huh? Where am I?", 2.5)
 
 
@@ -72,17 +77,42 @@ func hypnotize(target: Vector3) -> void:
 		return
 	state = "hypno"
 	hypno_target = target
-	for e in parts["eyes"]:
-		e.material_override = B.glow(Color(0.7, 0.3, 1.0), 4.0)
+	_eyes(Color(0.7, 0.3, 1.0))
 
 
 func wake() -> void:
 	if state != "hypno":
 		return
 	state = "walk"
-	for e in parts["eyes"]:
-		e.material_override = B.toon(Color(0.05, 0.05, 0.08))
+	_eyes(null)
 	_say("What was I doing?", 2.0)
+
+
+## Glowing eyes while possessed or hypnotised (null = normal).
+func _eyes(c) -> void:
+	if actor:
+		actor.set_param("eye_glow", 0.0 if c == null else 1.0)
+		if c != null:
+			actor.set_param("eye_ghost", c)
+		return
+	for e in parts["eyes"]:
+		e.material_override = B.toon(Color(0.05, 0.05, 0.08)) if c == null else B.glow(c, 4.0)
+
+
+func _animate(moving: float, run: bool, wave: bool) -> void:
+	if actor == null:
+		Humanoid.animate(parts, _t * (6.0 + moving * 4.0), clampf(moving, 0.0, 1.0), wave)
+		return
+	if state == "hypno":
+		actor.play("Zombie_Walk_Fwd" if moving > 0.1 else "Zombie_Idle", 0.3)
+	elif state == "dazed":
+		actor.play("Idle_No", 0.3)
+	elif wave:
+		actor.play("Idle_Rail_Call", 0.3)
+	elif moving > 0.1:
+		actor.play("Sprint" if run else "Walk", 0.25, 1.0 if run else clampf(moving * 1.1, 0.7, 1.3))
+	else:
+		actor.play("Idle_TalkingPhone" if rng.randf() < 0.002 else "Idle", 0.3)
 
 
 func is_witness() -> bool:
@@ -103,13 +133,15 @@ func _physics_process(delta: float) -> void:
 		global_position = _possessor.global_position
 		rotation.y = _possessor.model.rotation.y
 		var hs := Vector2(_possessor.velocity.x, _possessor.velocity.z).length()
-		Humanoid.animate(parts, _t * 9.0, clampf(hs / 5.0, 0.0, 1.0))
+		_animate(clampf(hs / 3.0, 0.0, 1.0), hs > 7.0, false)
 		return
 	var player: Node3D = game.player if game else null
 	var pd := 9999.0
 	if player:
 		pd = player.global_position.distance_to(global_position)
 	# Far-away civilians idle to save CPU.
+	if actor:
+		actor.anim.active = pd < 120.0
 	if pd > 170.0:
 		return
 	_think_t -= delta
@@ -165,7 +197,7 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	if v.length() > 0.1:
 		rotation.y = lerp_angle(rotation.y, atan2(-v.x, -v.z), clampf(delta * 8.0, 0.0, 1.0))
-	Humanoid.animate(parts, _t * (6.0 + spd * 1.5), clampf(v.length() / 3.0, 0.0, 1.0), wave)
+	_animate(clampf(v.length() / 1.9, 0.0, 1.5), state == "flee", wave)
 
 
 func _nearest_threat() -> Node3D:

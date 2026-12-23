@@ -5,6 +5,7 @@ extends Control
 const UI := preload("res://scripts/ui/ui_theme.gd")
 const B := preload("res://scripts/util/builder.gd")
 const Model := preload("res://scripts/player/character_model.gd")
+const Hero := preload("res://scripts/player/hero_model.gd")
 const Customizer := preload("res://scripts/ui/customizer.gd")
 
 var _model: Node3D
@@ -77,7 +78,7 @@ func _ready() -> void:
 	ring.scale = Vector3(1, 0.3, 1)
 	_pivot = Node3D.new()
 	world.add_child(_pivot)
-	_model = Model.new()
+	_model = Hero.new() if Hero.available() else Model.new()
 	_pivot.add_child(_model)
 	_model.set_form(true, true)
 	_model.anim_state = "hover"

@@ -60,6 +60,7 @@ func _run() -> void:
 	var p: Node3D = game.player
 	var a: Node = game.amity
 	await _wait(30)
+	p._until_cutscene = 9999
 	print("artifacts: amity %d, ghost zone %d" % [a.artifact_spots.size(), game.ghost_zone.artifact_spots.size()])
 	_check("starts at chapter 1 step 0", _at(1, 0))
 	await _go(a.spots["lab"])
@@ -237,5 +238,27 @@ func _run() -> void:
 	game.spawn_enemy("minion", p.global_position + Vector3(20, 2, 0))
 	await _wait(30)
 	_check("ghost sense alert", game.hud._sense_t > 0.0 and p.model._shiver > 0.0)
-	print("AUTOTEST DONE: %d failure(s), level %d, xp %d, rep %d" % [_fails, GameState.level, GameState.xp, GameState.reputation])
+	# Show-style transformation cutscene: plays, can be skipped, ends in ghost form.
+	if p.ghost:
+		p.toggle_ghost()
+		await _wait(200)
+	if p.model.has_method("skip_transform"):
+		p._until_cutscene = 1
+		p.toggle_ghost()
+		await _wait(30)
+		_check("cutscene playing", p.cutscene and game.hud._cine.visible and p.lock_time > 0.0)
+		for i in 600:
+			await _wait(1)
+			if not p.cutscene:
+				break
+		_check("cutscene ends in ghost form", not p.cutscene and p.ghost and p.camera.current)
+		p.toggle_ghost()
+		await _wait(200)
+		p._until_cutscene = 1
+		p.toggle_ghost()
+		await _wait(20)
+		p._cutscene_skip = true
+		await _wait(60)
+		_check("cutscene skip", not p.cutscene and p.ghost)
+		print("AUTOTEST DONE: %d failure(s), level %d, xp %d, rep %d" % [_fails, GameState.level, GameState.xp, GameState.reputation])
 	get_tree().quit(1 if _fails > 0 else 0)

@@ -5,12 +5,15 @@ extends Node
 
 var game: Node
 var out_dir := "user://shots"
+var quick := false  # --quick: character, cutscene and street shots only
 
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--autoshot="):
 			out_dir = a.substr(11)
+		if a == "--quick":
+			quick = true
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	_run()
 
@@ -32,6 +35,79 @@ func _run() -> void:
 	game.director.set_process(false)
 	await _wait(90)
 	await _shot("01_bedroom")
+	# Character close-ups with a temporary camera.
+	game.director.set_process(false)
+	var cam := Camera3D.new()
+	cam.fov = 40
+	game.add_child(cam)
+	var spot: Vector3 = game.amity.spots["nasty"] + Vector3(10, 0.25, 6)
+	p.teleport(spot, 0.0)
+	await _wait(20)
+	cam.global_position = spot + Vector3(0, 1.3, -3.6)
+	cam.look_at(spot + Vector3(0, 1.0, 0))
+	cam.current = true
+	await _wait(30)
+	await _shot("c1_danny_human")
+	# First go-ghost plays the show-style cutscene.
+	p._until_cutscene = 1
+	p.toggle_ghost()
+	for i in 200:
+		await _wait(1)
+		if p.model.transforming:
+			break
+	await _wait(25)
+	await _shot("c2_cutscene_a")
+		get_tree().quit()
+		return
+	await _shot("c2_cutscene_a")
+	await _wait(45)
+	await _shot("c2_cutscene_b")
+	while p.cutscene:
+		await _wait(1)
+	await _wait(20)
+	await _shot("c3_danny_ghost")
+	p.toggle_ghost()
+	await _wait(60)
+	p._until_cutscene = 3
+	p.toggle_ghost()
+	await _wait(14)
+	await _shot("c2_quick_transform")
+	await _wait(80)
+	cam.global_position = spot + Vector3(2.4, 1.6, -2.6)
+	cam.look_at(spot + Vector3(0, 1.0, 0))
+	await _wait(5)
+	await _shot("c4_ghost_three_quarter")
+	var s2: Vector3 = game.amity.spots["nasty"]
+	cam.fov = 55
+	cam.global_position = s2 + Vector3(0, 1.6, 6.0)
+	cam.look_at(s2 + Vector3(0, 1.0, 0))
+	await _wait(10)
+	await _shot("c5_sam_tucker")
+	var lab: Vector3 = game.amity.spots["lab"]
+	cam.fov = 62
+	cam.global_position = lab + Vector3(1.0, 1.8, 3.8)
+	cam.look_at(lab + Vector3(1.0, 1.0, -2.5))
+	p.teleport(lab + Vector3(0, 0, 6), 0.0)
+	await _wait(20)
+	await _shot("c6_lab_jack_maddie")
+	var yard: Vector3 = game.amity.spots["giw_yard"]
+	cam.global_position = yard + Vector3(9, 2.0, 4)
+	cam.look_at(yard + Vector3(0, 1.0, -1))
+	await _wait(20)
+	await _shot("c7_giw")
+	p.teleport(Vector3(120, 0.3, 40), 0.0)
+	await _wait(10)
+	cam.global_position = Vector3(120, 2.2, 52)
+	cam.look_at(Vector3(118, 4, 0))
+	await _wait(30)
+	await _shot("c8_street")
+	if quick:
+		get_tree().quit()
+		return
+	cam.queue_free()
+	p.camera.current = true
+	p.toggle_ghost()
+	await _wait(100)
 	p.teleport(game.amity.spots["lab"] + Vector3(0, 0, 3), 0.0)
 	p._yaw = 0.0
 	p._pitch = -0.05

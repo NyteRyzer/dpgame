@@ -53,6 +53,8 @@ jobs:
           tag="${{ github.event.inputs.tag || github.ref_name }}"
           chmod +x build/linux/ASoCalledPhantom.x86_64
           cp README.md build/linux/
+          printf '#!/bin/sh\n# For PCs without Vulkan: run with the OpenGL renderer.\ncd "$(dirname "$0")" && exec ./ASoCalledPhantom.x86_64 --rendering-driver opengl3 "$@"\n' > build/linux/ASoCalledPhantom-OpenGL.sh
+          chmod +x build/linux/ASoCalledPhantom-OpenGL.sh
           tar -C build/linux -czf "dist/ASoCalledPhantom-${tag}-linux-x86_64.tar.gz" .
           cp build/macos/ASoCalledPhantom.zip "dist/ASoCalledPhantom-${tag}-macos-universal.zip"
           ls -la dist

@@ -505,6 +505,66 @@ func _process(delta: float) -> void:
 	overlay.queue_redraw()
 
 
+## Letterboxed cutscene overlay with a title card.
+var _cine: Control
+
+
+func set_cutscene(on: bool, title := "", sub := "") -> void:
+	if _cine == null:
+		_cine = Control.new()
+		_cine.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_cine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_cine)
+		for top in [true, false]:
+			var bar := ColorRect.new()
+			bar.color = Color(0, 0, 0, 1)
+			bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE if top else Control.PRESET_BOTTOM_WIDE)
+			bar.custom_minimum_size = Vector2(0, 110)
+			bar.size.y = 110
+			if not top:
+				bar.position.y = -110
+			bar.name = "Top" if top else "Bottom"
+			_cine.add_child(bar)
+		var t := UI.label("", 64, UI.GREEN)
+		t.name = "Title"
+		t.add_theme_constant_override("outline_size", 14)
+		t.add_theme_color_override("font_outline_color", Color(0.02, 0.15, 0.06))
+		t.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+		t.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		t.offset_top = -260
+		t.offset_bottom = -180
+		_cine.add_child(t)
+		var s := UI.label("", 22, Color(0.85, 1.0, 0.9))
+		s.name = "Sub"
+		s.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+		s.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		s.offset_top = -170
+		s.offset_bottom = -140
+		_cine.add_child(s)
+		var hint := UI.label("[Space] skip", 14, Color(0.7, 0.8, 0.75))
+		hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+		hint.offset_left = -140
+		hint.offset_top = -60
+		_cine.add_child(hint)
+	_cine.visible = on
+	root.visible = not on
+	if on:
+		var t: Label = _cine.get_node("Title")
+		var s: Label = _cine.get_node("Sub")
+		t.text = title
+		s.text = sub
+		t.modulate.a = 0.0
+		t.scale = Vector2(1.3, 1.3)
+		var tw := _cine.create_tween()
+		tw.tween_interval(0.35)
+		tw.tween_property(t, "modulate:a", 1.0, 0.25)
+		tw.parallel().tween_property(t, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_interval(2.4)
+		tw.tween_property(t, "modulate:a", 0.0, 0.6)
+
+
 func hit_marker(killed: bool) -> void:
 	_hit_t = 0.25
 	_hit_kill = killed

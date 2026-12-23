@@ -34,7 +34,8 @@ const HAIR_COLORS := {
 	"Black": Color(0.06, 0.06, 0.08),
 	"Blue": Color(0.25, 0.45, 1.0),
 }
-const HAIRSTYLES := ["Spiky", "Swept", "Mohawk", "Long"]
+const HAIRSTYLES := ["Spiky", "Swept", "Mohawk", "Long", "Buns"]
+const BODY_TYPES := ["Male", "Female"]
 const EYE_COLORS := {
 	"Toxic Green": Color(0.3, 1.0, 0.4),
 	"Ice Blue": Color(0.4, 0.85, 1.0),
@@ -67,6 +68,7 @@ const DEFAULT_LOOK := {
 	"eyes": "Toxic Green",
 	"aura": "Ecto Green",
 	"emblem": "Initials",
+	"body": "Male",
 }
 
 # --- Powers -------------------------------------------------------------
@@ -123,6 +125,7 @@ var settings := {
 	"cinematic_transform": true,
 	"fov": 75.0,
 	"aim_assist": true,
+	"transform_cutscenes": true,
 	"master_volume": 0.8,
 }
 

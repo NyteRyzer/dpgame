@@ -16,7 +16,7 @@ An open-world ghost-hero adventure built in Godot 4.3: explore Amity Park, go gh
 tar -xzf ASoCalledPhantom-*-linux-x86_64.tar.gz
 ./ASoCalledPhantom.x86_64
 ```
-Needs OpenGL 3.3 graphics drivers.
+Uses Vulkan. On older PCs without Vulkan, run `./ASoCalledPhantom-OpenGL.sh` instead.
 
 ### macOS
 Unzip and move **A So Called Phantom.app** to Applications. The app is not notarized by Apple, so the first launch is blocked: **right-click the app → Open → Open**, or run:
