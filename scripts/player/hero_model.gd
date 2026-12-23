@@ -221,15 +221,15 @@ func play_transform(to_ghost: bool, duration: float, cinematic := false) -> void
 	var white := Color(0.92, 1.0, 0.95)
 	var ring_col: Color = GameState.AURA_COLORS.get(_look.get("aura"), Color(0.3, 1.0, 0.5)) if to_ghost else Color(0.85, 0.95, 1.0)
 	var ring_mat := B.glow_unique(white, 6.0, 0.95)
-	var halo_mat := B.glow_unique(ring_col, 3.0, 0.45)
+	var halo_mat := B.glow_unique(ring_col, 3.0, 0.22)
 	var rings: Array[Node3D] = []
 	for i in 2:
 		var r := Node3D.new()
 		body.add_child(r)
 		r.position = Vector3(0, WAIST, 0)
 		B.torus(r, 0.38, 0.47, Vector3.ZERO, ring_mat)
-		var halo := B.torus(r, 0.33, 0.56, Vector3.ZERO, halo_mat)
-		halo.scale = Vector3(1, 2.2, 1)
+		var halo := B.torus(r, 0.4, 0.5, Vector3.ZERO, halo_mat)
+		halo.scale = Vector3(1, 0.6, 1)
 		var sparks := B.particles(r, ring_col.lerp(white, 0.6), 70 if cinematic else 40, 0.45, false, 1.4, 0.03)
 		sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
 		sparks.emission_ring_axis = Vector3.UP

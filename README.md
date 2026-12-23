@@ -66,6 +66,10 @@ with `--rendering-driver opengl3`. The Linux download includes
 - **The city** uses buildings and street furniture from the *Downtown City MegaKit*. Roads, sidewalks and facades are textured with it, and windows show interior rooms that light up at night.
 - **The Fenton lab, Axion Labs and the Guys in White yard** are furnished from the *Sci-Fi Essentials Kit*. Health packs and the Technus eye-drones come from it too.
 
+| Human Danny | "I'm going ghost!" cutscene |
+|---|---|
+| ![Danny](docs/screenshots/danny_human.jpg) | ![Cutscene](docs/screenshots/transform_cutscene.jpg) |
+
 All four packs are CC0 (public domain); their licences are in `assets/*/LICENSE.txt`. `tools/asset_pipeline/README.md` explains how `assets/` is rebuilt from the original downloads.
 
 ## Controls

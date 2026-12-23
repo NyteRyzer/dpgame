@@ -55,12 +55,9 @@ func _run() -> void:
 		await _wait(1)
 		if p.model.transforming:
 			break
-	await _wait(25)
+	await _wait(4)
 	await _shot("c2_cutscene_a")
-		get_tree().quit()
-		return
-	await _shot("c2_cutscene_a")
-	await _wait(45)
+	await _wait(6)
 	await _shot("c2_cutscene_b")
 	while p.cutscene:
 		await _wait(1)
